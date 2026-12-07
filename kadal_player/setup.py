@@ -69,7 +69,7 @@ def bundle_ort(report=None, bundled_dir=None, dest_dir=None, vs=None):
     No-op when no bundled ORT DLL exists (plain dev checkout with only
     headers, or the dev repo whose VS tree already carries its own ORT).
     Raises RuntimeError when any bundled DLL exists but one is missing."""
-    src_dir = bundled_dir or (Path(__file__).resolve().parent.parent / "poc" / "toolchain" / "ort")
+    src_dir = bundled_dir or (paths.PLAYER_DIR / "poc" / "toolchain" / "ort")
     if not any((src_dir / n).exists() for n in ORT_DLLS):
         return True
     vs = vs or paths.find_vs_root() or (paths.vs_root() / "vapoursynth")

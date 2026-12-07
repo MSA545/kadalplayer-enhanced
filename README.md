@@ -15,17 +15,24 @@ Windows video player with real-time GPU frame generation (RIFE) and upscaling. R
 ## Requirements
 
 - Windows 10/11 x64
-- Python 3.11+ (with `tkinter`)
 - NVIDIA RTX GPU (`sm_75`+, RTX 20 series or newer; RTX 40+ recommended for VSR/TrueHDR)
+- Python 3.11+ (`tkinter`) — only needed for the Python build; **not required** for the standalone `.exe` release (`v0.6.5`+)
 
-## Quick Start (Release Build)
+## Quick Start (Standalone EXE — `beta-v0.6.5`)
 
-1. Download `kadalplayer-beta-simplev06.zip` from [Releases](https://github.com/MSA545/kadalplayer-enhanced/releases) and extract it anywhere.
-2. Run one-time setup to download mpv, VapourSynth, RIFE model, and shaders (~3.4 GB, SHA-256 verified):
+1. Download `kadalplayer-beta-v0.6.5-exe.zip` from [Releases](https://github.com/MSA545/kadalplayer-enhanced/releases) and extract it anywhere.
+2. If Windows blocks the unsigned executable: right-click `KadalPlayer.exe` -> **Properties** -> check **Unblock** (or **More info -> Run anyway** on SmartScreen).
+3. Double-click `KadalPlayer.exe` and click **Setup / Update** once (downloads mpv, VapourSynth, RIFE model, and shaders ~3.4 GB, SHA-256 verified, and installs bundled ORT 1.32.0).
+4. Pick a video and click **Play** (drag-and-drop works too).
+
+## Quick Start (Python Build — `beta-v0.6` / Source)
+
+1. Extract `kadalplayer-beta-simplev06.zip` (or clone with built binaries).
+2. Run one-time setup:
    ```powershell
    python setup.py
    ```
-3. Launch the player:
+3. Launch:
    ```powershell
    python kadal.py
    ```

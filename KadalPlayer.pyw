@@ -5,8 +5,15 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-PLAYER_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(PLAYER_DIR))
+if getattr(sys, "frozen", False):
+    PLAYER_DIR = Path(sys.executable).resolve().parent
+else:
+    PLAYER_DIR = Path(__file__).resolve().parent
+    sys.path.insert(0, str(PLAYER_DIR))
+
+if len(sys.argv) >= 2 and sys.argv[1] == "--nvidia-overlay":
+    from kadal_player import nvidia
+    sys.exit(nvidia.overlay_cli(sys.argv[2:]))
 
 # Capture import and Tk startup failures too; a .pyw launcher has no console
 # to show an uncaught traceback.

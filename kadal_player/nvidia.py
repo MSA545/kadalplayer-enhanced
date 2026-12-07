@@ -520,3 +520,47 @@ def set_overlay_state(enabled):
                 _del_profile(handle, prof)
         api._save(handle)
     return overlay_state()
+
+
+def overlay_cli(argv=None):
+    """CLI entrypoint for toggling NVIDIA overlay suppression (--off/--on/--status [--out file])."""
+    import argparse
+    import json
+    from pathlib import Path
+
+    ap = argparse.ArgumentParser(description="Toggle NVIDIA overlay suppression for KadalPlayer")
+    group = ap.add_mutually_exclusive_group(required=True)
+    group.add_argument("--off", action="store_true")
+    group.add_argument("--on", action="store_true")
+    group.add_argument("--status", action="store_true")
+    ap.add_argument("--out", metavar="result.json")
+    args = ap.parse_args(argv)
+
+    result = {"ok": False, "state": "unknown", "message": ""}
+    try:
+        if args.status:
+            state = overlay_state()
+            result.update({"ok": True, "state": state,
+                           "message": "overlay state for KadalPlayer: {}".format(state)})
+        else:
+            if not bool(ctypes.windll.shell32.IsUserAnAdmin()):
+                raise NvapiError(
+                    "this operation needs an elevated process (one UAC "
+                    "prompt); run the toggle from the Kadal Player GUI")
+            state = set_overlay_state(enabled=not args.off)
+            result.update({
+                "ok": True,
+                "state": state,
+                "message": ("NVIDIA overlay disabled for KadalPlayer." if state == "disabled"
+                            else "NVIDIA overlay re-enabled for KadalPlayer (driver default)."),
+            })
+    except Exception as exc:
+        result.update({"ok": False, "message": str(exc)})
+
+    if args.out:
+        Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
+    else:
+        print(json.dumps(result, indent=2))
+        if not result["ok"]:
+            return 1
+    return 0

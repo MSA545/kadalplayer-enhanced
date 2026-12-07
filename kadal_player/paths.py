@@ -1,8 +1,12 @@
 import os
 import re
+import sys
 from pathlib import Path
 
-PLAYER_DIR = Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    PLAYER_DIR = Path(sys.executable).resolve().parent
+else:
+    PLAYER_DIR = Path(__file__).resolve().parent.parent
 TOOLS_DIR = PLAYER_DIR / "tools"
 
 

@@ -627,14 +627,18 @@ class App(tk.Tk):
             out.unlink()
         except OSError:
             pass
-        script = str(paths.PLAYER_DIR / "tools" / "nvidia_overlay.py")
-        params = '"{}" --off --out "{}"'.format(script, out)
-        # Prefer pythonw.exe so the elevated helper has no console window.
-        interpreter = sys.executable
-        if interpreter.lower().endswith("python.exe"):
-            alt = interpreter[:-4] + "w.exe"
-            if os.path.isfile(alt):
-                interpreter = alt
+        if getattr(sys, "frozen", False):
+            interpreter = sys.executable
+            params = '--nvidia-overlay --off --out "{}"'.format(out)
+        else:
+            script = str(paths.PLAYER_DIR / "tools" / "nvidia_overlay.py")
+            params = '"{}" --off --out "{}"'.format(script, out)
+            # Prefer pythonw.exe so the elevated helper has no console window.
+            interpreter = sys.executable
+            if interpreter.lower().endswith("python.exe"):
+                alt = interpreter[:-4] + "w.exe"
+                if os.path.isfile(alt):
+                    interpreter = alt
         try:
             import ctypes
             rc = ctypes.windll.shell32.ShellExecuteW(
