@@ -1,0 +1,34 @@
+# downloaded components (re-fetched by Setup / Update)
+tools/downloads/
+tools/mpv/
+tools/vs/
+tools/*.7z
+tools/7zr.exe
+tools/mpv.exe
+tools/mpv.com
+tools/d3dcompiler_43.dll
+
+# runtime logs / temp
+logs/
+.tmp/
+tools/*.log
+tools/nvidia_overlay_result.json
+*.log
+
+# python
+__pycache__/
+*.pyc
+
+# editor / OS
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+
+# native build outputs & runtime DLLs (shipped in Releases)
+poc/d3d12_cuda/*.pdb
+poc/d3d12_cuda/*.ptx
+poc/d3d12_cuda/*.exe
+poc/d3d12_cuda/nvngx_*.dll
+poc/toolchain/
+poc/downloads/
