@@ -532,7 +532,6 @@ struct DecodeState {
     std::condition_variable interpReady,interpDone;
     std::atomic<bool> interpInFlight{false};
     int interpReadySlot=-1;
-    int interpDoneSlot=-1;
     RifeState rife{};
     bool rifeMode=false;
     unsigned int rifeMult=2;
@@ -591,20 +590,17 @@ static void mappingInterpThreadMain(DecodeState* state){
     if(!s.failed.load()){
         if(!cuok(s.api->setCurrent(s.context),"cuCtxSetCurrent interp thread")){{std::unique_lock<std::mutex> lock(s.interpMutex);s.interpInFlight.store(false);s.interpReadySlot = -1;s.interpDone.notify_all();}setFailure(s,"Could not make CUDA context current on interp dispatch thread");return;}
         for(;;){
-            int slot = -1;
             {
                 std::unique_lock<std::mutex> lock(s.interpMutex);
                 s.interpReady.wait(lock,[&]{return s.stopMapping.load()||s.abortMapping.load()||s.failed.load()||s.interpReadySlot >= 0;});
                 if(s.abortMapping.load()||s.failed.load()||s.stopMapping.load()){s.interpInFlight.store(false);s.interpReadySlot = -1;s.interpDone.notify_all();return;}
                 if(s.interpReadySlot < 0) continue;
-                slot = s.interpReadySlot;
                 s.interpReadySlot = -1;
             }
             const bool ok = interpRunORT(s.rife, *s.api, s.presenter.stream, s.inference);
             {
                 std::unique_lock<std::mutex> lock(s.interpMutex);
                 s.interpInFlight.store(false);
-                s.interpDoneSlot = slot;
                 s.interpDone.notify_all();
             }
             if(!ok) setFailure(s, "Native RIFE ORT inference failed on interp thread");
@@ -667,11 +663,6 @@ static void mappingThreadMain(DecodeState* state){
             while(s.popAudio(limitTs, qa)){ audioDecodePacket(*s.audio, qa.pkt, qa.ts); av_packet_free(&qa.pkt); }
         }
         CUdeviceptr srcPtr=devicePtr;unsigned int srcPitch=pitch;
-        if(s.bitDepthMinus8==2){
-            // Native 10-bit: pass the NVDEC P016 surface straight through the
-            // presenter (no 8-bit conversion); the presenter launches the native
-            // p016 -> 10-bit RGBA kernel against the 10-bit output texture.
-        }
         if (!s.failed.load() && s.rifeMode && s.rife.initialized) {
             stageStart = std::chrono::steady_clock::now();
             unsigned int w = s.width, h = s.height, sh = h, p = srcPitch, m = s.matrix, full = s.fullRange ? 1u : 0u;
@@ -904,8 +895,6 @@ int wmain(int argc,wchar_t** argv){
         }else{std::fprintf(stderr,"Unknown option: %s\n",a.c_str());return 2;}
     }
     wchar_t modulePath[MAX_PATH]{};GetModuleFileNameW(nullptr,modulePath,MAX_PATH);auto exe=std::filesystem::path(modulePath);auto repo=exe.parent_path().parent_path().parent_path();
-    auto ffmpegBase=repo/L"poc"/L"toolchain"/L"ffmpeg";std::filesystem::path ffmpegRoot=ffmpegBase/L"_missing";std::error_code fec;if(std::filesystem::is_directory(ffmpegBase,fec)){for(const auto& e:std::filesystem::directory_iterator(ffmpegBase,fec)){if(e.is_directory()&&e.path().filename().wstring().rfind(L"ffmpeg-",0)==0&&std::filesystem::is_directory(e.path()/L"bin",fec)){ffmpegRoot=e.path();break;}}}auto ffmpegBin=ffmpegRoot/L"bin";
-    if(!SetDllDirectoryW(ffmpegBin.c_str())){std::fprintf(stderr,"SetDllDirectory for bundled FFmpeg failed: %lu\n",GetLastError());return 3;}
     HMODULE cuda=LoadLibraryW(L"nvcuda.dll");HMODULE nvcuvid=LoadLibraryW(L"nvcuvid.dll");if(!cuda||!nvcuvid){std::fprintf(stderr,"Could not load NVIDIA driver DLLs (nvcuda/nvcuvid): %lu\n",GetLastError());return 4;}
     CUDA_FN(cuInit);CUDA_FN(cuDeviceGetCount);CUDA_FN(cuDeviceGet);CUDA_FN(cuDeviceGetLuid);CUDA_FN(cuDevicePrimaryCtxRetain);CUDA_FN(cuDevicePrimaryCtxRelease);CUDA_FN(cuCtxSetCurrent);
     CUVID_FN(cuvidGetDecoderCaps);CUVID_FN(cuvidCreateDecoder);CUVID_FN(cuvidDestroyDecoder);CUVID_FN(cuvidDecodePicture);CUVID_FN(cuvidMapVideoFrame);CUVID_FN(cuvidUnmapVideoFrame);CUVID_FN(cuvidCreateVideoParser);CUVID_FN(cuvidParseVideoData);CUVID_FN(cuvidDestroyVideoParser);
@@ -1033,7 +1022,7 @@ state.audio=&audio;state.input=input;state.audioIndex=audioIndex;state.adapter=s
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     const bool closedByUser=windowClosed.load();
-    if(closedByUser){state.abortMapping.store(true);state.failed.store(true);if(state.failure.empty())state.failure="window closed";{std::lock_guard<std::mutex> lock(state.queueMutex);state.queueChanged.notify_all();}{std::lock_guard<std::mutex> lock(state.handoffMutex);state.handoffChanged.notify_all();}{std::lock_guard<std::mutex> lock(state.audioQueueMutex);state.audioQueueChanged.notify_all();}}
+    if(closedByUser){state.abortMapping.store(true);setFailure(state,"window closed");{std::lock_guard<std::mutex> lock(state.handoffMutex);state.handoffChanged.notify_all();}{std::lock_guard<std::mutex> lock(state.audioQueueMutex);state.audioQueueChanged.notify_all();}}
     if(parserThread.joinable()){parserThread.join();}
     bool pipelineOk=parseResult.first;err=parseResult.second;
     auto drainStart=std::chrono::steady_clock::now();stopMapping(state,!pipelineOk||state.failed.load());state.drain.add(std::chrono::steady_clock::now()-drainStart);

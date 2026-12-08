@@ -107,6 +107,7 @@ public:
         m_queue->AddRef();
         m_vsrEnabled = false;
         m_truehdrEnabled = false;
+        m_ngxInited = false;
         m_slot = 0;
         m_allocFence[0] = m_allocFence[1] = 0;
         for (int i = 0; i < 2; ++i) {
@@ -124,6 +125,7 @@ public:
             std::fprintf(stderr, "RTX NGX: NVSDK_NGX_D3D12_Init failed\n");
             return fail();
         }
+        m_ngxInited = true;
         if (getCapFn(&m_params) != 1) {
             std::fprintf(stderr, "RTX NGX: GetCapabilityParameters failed\n");
             return fail();
@@ -292,7 +294,7 @@ public:
         }
         if (m_vsrFeature) { releaseFeatureFn(m_vsrFeature); m_vsrFeature = nullptr; }
         if (m_truehdrFeature) { releaseFeatureFn(m_truehdrFeature); m_truehdrFeature = nullptr; }
-        if (m_device) { unsigned int remaining = 0; shutdownFn(m_device, &remaining); m_device->Release(); m_device = nullptr; }
+        if (m_device) { if (m_ngxInited) { unsigned int remaining = 0; shutdownFn(m_device, &remaining); m_ngxInited = false; } m_device->Release(); m_device = nullptr; }
         if (m_params) { destroyParamsFn(m_params); m_params = nullptr; }
         if (m_list) { m_list->Release(); m_list = nullptr; }
         for (int i = 0; i < 2; ++i) { if (m_allocators[i]) { m_allocators[i]->Release(); m_allocators[i] = nullptr; } m_allocFence[i] = 0; }
@@ -304,6 +306,7 @@ public:
         createFn = nullptr; evalFn = nullptr; destroyParamsFn = nullptr;
         shutdownFn = nullptr; releaseFeatureFn = nullptr;
         initialized = false;
+        m_ngxInited = false;
         m_vsrEnabled = false;
         m_truehdrEnabled = false;
     }
@@ -366,6 +369,7 @@ private:
     NVSDK_NGX_Handle* m_vsrFeature{};
     NVSDK_NGX_Handle* m_truehdrFeature{};
     bool initialized{};
+    bool m_ngxInited{};
     bool m_vsrEnabled{};
     bool m_truehdrEnabled{};
 };

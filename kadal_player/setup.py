@@ -35,10 +35,8 @@ VS_001_URL = VS_BASE + ".001"
 VS_002_URL = VS_BASE + ".002"
 
 SHADERS = [
-    "Restore/Anime4K_Clamp_Highlights.glsl",
     "Restore/Anime4K_Restore_CNN_Soft_VL.glsl",
     "Upscale/Anime4K_Upscale_CNN_x2_M.glsl",
-    "Deblur/Anime4K_Deblur_DoG.glsl",
 ]
 SHADER_BASE = "https://raw.githubusercontent.com/bloc97/Anime4K/master/glsl/"
 
@@ -51,10 +49,8 @@ EXPECTED_SHA256 = {
     "vs.7z.001": "17c70f0836fb497b70993a09759e6368ae218b0272a66f1bb4d5d31377aee64f",
     "vs.7z.002": "ec8315c7ad647334bc9b76bed5ca65b21a4f774dadb5dda5814518a9a25d9663",
     "rife_v4.25.7z": "172fe975c1775134bb87108e4ec6d1a89e861cc5d3be2ac23bf08afe5ed626b8",
-    "Anime4K_Clamp_Highlights.glsl": "a2a9bf7fbc1d75d09660ca2e701e4d7fb0cf5457b94da47e1825032fa2b3671a",
     "Anime4K_Restore_CNN_Soft_VL.glsl": "094334b0e20c1a201fe4941c7c68de72451e5aee9efb5524d7fb82b12dca64b9",
     "Anime4K_Upscale_CNN_x2_M.glsl": "716e02098a68f0d648761f2b96b4dd139e1cb09b174bb369fca3aa34328fff7e",
-    "Anime4K_Deblur_DoG.glsl": "480367048caca7520b6f66d4db731c96103677d0e5bad69d72adf46f58a59532",
 }
 
 ORT_DLLS = (
@@ -203,9 +199,13 @@ def _download(url, dest, progress=None, cancel=None, label="", _retry=False, exp
     return True
 
 
-def _extract(seven_zr, archive, dest, progress=None, cancel=None):
+def _extract(seven_zr, archive, dest, progress=None, cancel=None, marker=None):
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
+    if marker is None:
+        marker = dest / paths.EXTRACTING_MARKER
+    marker = Path(marker)
+    marker.touch()
     if progress:
         progress("Extracting {}".format(archive.name), 0, 0)
     cmd = [str(seven_zr), "x", str(archive), "-o" + str(dest), "-y"]
@@ -215,10 +215,13 @@ def _extract(seven_zr, archive, dest, progress=None, cancel=None):
     for _line in proc.stdout:
         if cancel is not None and cancel.is_set():
             proc.kill()
+            proc.wait()
             raise RuntimeError("setup cancelled")
     proc.wait()
     if progress:
         progress("Extracted {}".format(archive.name), 1, 1)
+    if proc.returncode == 0:
+        marker.unlink(missing_ok=True)
     return proc.returncode == 0
 
 
@@ -248,7 +251,7 @@ def ensure_7zr(progress=None, cancel=None):
 def ensure_mpv(progress=None, cancel=None):
     dl = paths.download_dir()
     arc = dl / "mpv.7z"
-    if not paths.mpv_exe().exists():
+    if not paths.mpv_exe().exists() or (paths.mpv_dir() / paths.EXTRACTING_MARKER).exists():
         _ensure_verified(MPV_URL, arc, "mpv.7z", progress, cancel, "mpv player", min_size=1000)
         # The shinchiro build repack places mpv.exe at the archive root, so
         # extract into tools\mpv\ (paths.mpv_dir()) to get the layout that
@@ -284,7 +287,7 @@ def ensure_vapoursynth(progress=None, cancel=None):
     p1, p2 = dl / "vs.7z.001", dl / "vs.7z.002"
     root = paths.vs_root()
     found = paths.find_vs_root()
-    if found is not None:
+    if found is not None and not (root / paths.EXTRACTING_MARKER).exists():
         _normalize_pyd_layout(found)
         return found
 
@@ -303,8 +306,9 @@ def ensure_vapoursynth(progress=None, cancel=None):
 
 
 def ensure_rife_model(vs, progress=None, cancel=None):
+    marker = paths.vs_root() / paths.RIFE_EXTRACTING_MARKER
     model = paths.find_rife_model(vs)
-    if model is not None:
+    if model is not None and not marker.exists():
         return model
     # Fallback: download the v4.25 model and place it next to the vsort plugin.
     plugins = None
@@ -317,7 +321,7 @@ def ensure_rife_model(vs, progress=None, cancel=None):
         raise RuntimeError("could not locate vs-mlrt plugin folder")
     dl = paths.download_dir() / "rife_v4.25.7z"
     _ensure_verified(MODEL_URL, dl, "rife_v4.25.7z", progress, cancel, "RIFE model", min_size=1000)
-    if not _extract(paths.seven_zr(), dl, plugins, progress, cancel):
+    if not _extract(paths.seven_zr(), dl, plugins, progress, cancel, marker=marker):
         dl.unlink(missing_ok=True)
         raise RuntimeError("RIFE model extraction failed (removed corrupt archive)")
     model = paths.find_rife_model(vs)

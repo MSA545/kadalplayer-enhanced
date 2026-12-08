@@ -73,7 +73,20 @@ def find_rife_model(vs: Path) -> Path | None:
     return None
 
 
+EXTRACTING_MARKER = ".extracting"
+RIFE_EXTRACTING_MARKER = ".extracting_rife"
+
+
+def is_extracting() -> bool:
+    """True when a previous extraction was interrupted (marker left behind)."""
+    return ((mpv_dir() / EXTRACTING_MARKER).exists()
+            or (vs_root() / EXTRACTING_MARKER).exists()
+            or (vs_root() / RIFE_EXTRACTING_MARKER).exists())
+
+
 def is_installed() -> bool:
+    if is_extracting():
+        return False
     if not mpv_exe().exists():
         return False
     vs = find_vs_root()
